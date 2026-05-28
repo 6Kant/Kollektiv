@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KOLLEKTIV IRATUS</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,500;1,300&family=Oswald:wght@300;400;600;700&family=Space+Mono&display=swap');
+:root{--void:#04050a;--ink:#0a0c12;--blood:#6e0a0f;--ember:#d6322f;--bone:#cfc8b8;--sig:#36e0b0;--ash:#646b74;}
+*{margin:0;padding:0;box-sizing:border-box;}
+html{scroll-behavior:smooth;}
+body{font-family:'Cormorant Garamond',serif;color:var(--bone);background:#000;cursor:none;-webkit-font-smoothing:antialiased;}
+::selection{background:var(--blood);color:#fff;}
+::-webkit-scrollbar{width:0;}
+
+/* shake wrapper so we can jolt the whole frame */
+#shake{position:fixed;inset:0;z-index:0;will-change:transform;}
+#webgl{position:absolute;inset:0;}
+
+.world-tint{position:fixed;inset:0;z-index:1;pointer-events:none;background:radial-gradient(ellipse at 50% 42%,transparent 14%,rgba(0,0,0,.55) 64%,#000 100%);}
+.redpulse{position:fixed;inset:0;z-index:2;pointer-events:none;background:radial-gradient(ellipse at 50% 60%,rgba(110,10,15,.5),transparent 60%);opacity:0;transition:opacity .25s;mix-blend-mode:screen;}
+
+.letterbox{position:fixed;left:0;right:0;height:9vh;z-index:55;background:#000;pointer-events:none;}
+.letterbox.top{top:0;}.letterbox.bot{bottom:0;}
+
+.grain{position:fixed;inset:-50%;z-index:50;pointer-events:none;opacity:.09;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");animation:grain .7s steps(4) infinite;}
+@keyframes grain{0%{transform:translate(0,0)}25%{transform:translate(-4%,3%)}50%{transform:translate(3%,-4%)}75%{transform:translate(-3%,4%)}100%{transform:translate(0,0)}}
+.scan{position:fixed;inset:0;z-index:51;pointer-events:none;opacity:.4;mix-blend-mode:overlay;background:repeating-linear-gradient(0deg,transparent 0 2px,rgba(0,0,0,.35) 2px 3px);}
+.vhsroll{position:fixed;left:0;right:0;height:120px;z-index:52;pointer-events:none;opacity:.08;background:linear-gradient(rgba(255,255,255,.4),transparent);animation:roll 7s linear infinite;}
+@keyframes roll{0%{top:-120px}100%{top:100%}}
+
+/* full-screen scare flash */
+.scare{position:fixed;inset:0;z-index:80;pointer-events:none;opacity:0;background:#000;}
+.scare img,.scare .face{position:absolute;inset:0;width:100%;height:100%;}
+.scareflash{position:fixed;inset:0;z-index:79;pointer-events:none;background:#fff;opacity:0;mix-blend-mode:difference;}
+
+/* cursor reticle */
+.cur{position:fixed;z-index:100;pointer-events:none;width:26px;height:26px;transform:translate(-50%,-50%);mix-blend-mode:difference;transition:width .2s,height .2s;}
+.cur::before,.cur::after{content:'';position:absolute;background:#fff;}
+.cur::before{left:50%;top:0;bottom:0;width:1px;transform:translateX(-50%);}
+.cur::after{top:50%;left:0;right:0;height:1px;transform:translateY(-50%);}
+.cur.hot{width:46px;height:46px;}
+.curdot{position:fixed;z-index:101;pointer-events:none;width:3px;height:3px;background:var(--ember);border-radius:50%;transform:translate(-50%,-50%);}
+@media(pointer:coarse){.cur,.curdot{display:none;}body{cursor:auto;}}
+
+/* HUD */
+.hud{position:fixed;inset:0;z-index:53;pointer-events:none;font-family:'Space Mono',monospace;text-transform:uppercase;}
+.hud .tl{position:absolute;top:calc(9vh + 16px);left:24px;font-size:10px;letter-spacing:.2em;color:var(--ash);line-height:1.7;}
+.hud .tl b{color:var(--ember);font-weight:400;}
+.hud .tr{position:absolute;top:calc(9vh + 16px);right:24px;text-align:right;font-size:10px;letter-spacing:.2em;color:var(--ash);line-height:1.7;}
+.hud .rec{color:var(--ember);animation:blink 1.3s infinite;}
+@keyframes blink{0%,49%{opacity:1}50%,100%{opacity:.1}}
+.depth{position:absolute;left:24px;bottom:calc(9vh + 20px);font-size:9px;letter-spacing:.25em;color:var(--ash);}
+.depth .track{width:140px;height:3px;background:rgba(214,50,47,.15);margin-top:7px;position:relative;}
+.depth .fill{position:absolute;left:0;top:0;height:100%;width:0;background:var(--ember);box-shadow:0 0 12px var(--ember);}
+.depth .pct{color:var(--bone);}
+.chapters{position:absolute;right:24px;bottom:calc(9vh + 20px);text-align:right;font-size:9px;letter-spacing:.2em;color:var(--ash);line-height:2.1;}
+.chapters a{display:block;color:var(--ash);text-decoration:none;cursor:none;transition:.25s;}
+.chapters a.active{color:var(--ember);}
+.chapters a.active::before{content:'▸ ';}
+@media(max-width:680px){.hud .tl,.hud .tr,.chapters{display:none;}}
+
+.scroller{position:relative;z-index:10;}
+.chapter{min-height:108vh;display:flex;align-items:center;padding:20vh 0;}
+.wrap{width:100%;max-width:980px;margin:0 auto;padding:0 8vw;}
+
+.panel{position:relative;background:linear-gradient(180deg,rgba(8,9,14,.95),rgba(4,5,10,.98));border:1px solid rgba(214,50,47,.22);padding:54px 56px;max-width:620px;box-shadow:0 50px 130px rgba(0,0,0,.85),inset 0 0 70px rgba(0,0,0,.7);backdrop-filter:blur(2px);}
+.panel::before{content:'';position:absolute;top:-1px;left:-1px;width:46px;height:46px;border-top:2px solid var(--ember);border-left:2px solid var(--ember);}
+.panel::after{content:'';position:absolute;bottom:-1px;right:-1px;width:46px;height:46px;border-bottom:2px solid var(--ember);border-right:2px solid var(--ember);}
+.panel.wide{max-width:760px;}.panel.right{margin-left:auto;}
+@media(max-width:680px){.panel{padding:36px 26px;}}
+
+.tagline{font-family:'Space Mono',monospace;font-size:10px;letter-spacing:.4em;text-transform:uppercase;color:var(--ember);margin-bottom:1.5rem;display:flex;align-items:center;gap:12px;}
+.tagline::before{content:'';width:30px;height:1px;background:var(--ember);}
+.h{font-family:'Oswald',sans-serif;font-weight:700;text-transform:uppercase;line-height:.98;}
+.h.xl{font-size:clamp(3rem,11vw,8rem);}
+.h.lg{font-size:clamp(2rem,6vw,4rem);}
+.h .stroke{color:transparent;-webkit-text-stroke:1px var(--bone);}
+.h .red{color:var(--ember);text-shadow:0 0 40px rgba(214,50,47,.4);}
+.sub{font-style:italic;font-size:clamp(1.1rem,2.4vw,1.5rem);color:var(--ash);margin-top:1.2rem;line-height:1.4;}
+.body{font-size:1.12rem;line-height:1.72;color:#9aa0a8;margin-top:1.6rem;}
+.body b{color:var(--bone);font-weight:600;}
+.body+.body{margin-top:1rem;}
+
+.hero .wrap{max-width:1100px;text-align:center;}
+.hero .tagline{justify-content:center;}.hero .tagline::before{display:none;}
+.fadeword{opacity:0;transform:translateY(26px);animation:fadeword 1.2s forwards;}
+.fadeword.d1{animation-delay:.3s;}.fadeword.d2{animation-delay:.6s;}.fadeword.d3{animation-delay:1s;}.fadeword.d4{animation-delay:1.6s;}
+@keyframes fadeword{to{opacity:1;transform:none;}}
+.glitch{position:relative;}
+.glitch::before,.glitch::after{content:attr(data-t);position:absolute;left:0;top:0;width:100%;overflow:hidden;}
+.glitch::before{color:var(--sig);animation:gl1 3.5s infinite;clip-path:inset(0 0 60% 0);}
+.glitch::after{color:var(--ember);animation:gl2 3.5s infinite;clip-path:inset(60% 0 0 0);}
+@keyframes gl1{0%,88%,100%{transform:none;opacity:0}89%{transform:translate(-5px,0);opacity:.85}93%{transform:translate(4px,0)}96%{transform:translate(-2px,0)}}
+@keyframes gl2{0%,86%,100%{transform:none;opacity:0}87%{transform:translate(5px,0);opacity:.85}91%{transform:translate(-4px,0)}95%{transform:translate(3px,0)}}
+.scrollcue{margin-top:3.5rem;font-family:'Space Mono',monospace;font-size:9px;letter-spacing:.45em;color:var(--ash);text-transform:uppercase;animation:bob 2.4s infinite;}
+@keyframes bob{0%,100%{opacity:.4;transform:translateY(0)}50%{opacity:1;transform:translateY(6px)}}
+
+.rv{opacity:0;transform:translateY(48px) scale(.98);filter:blur(8px);transition:opacity 1.2s cubic-bezier(.16,.84,.2,1),transform 1.2s cubic-bezier(.16,.84,.2,1),filter 1.2s;}
+.rv.in{opacity:1;transform:none;filter:blur(0);}
+.rv.d1{transition-delay:.12s;}.rv.d2{transition-delay:.26s;}.rv.d3{transition-delay:.4s;}
+
+.dossier{display:grid;grid-template-columns:1fr 1fr;gap:1px;margin-top:2.2rem;background:rgba(100,107,116,.18);border:1px solid rgba(100,107,116,.18);}
+@media(max-width:560px){.dossier{grid-template-columns:1fr;}}
+.dossier div{background:var(--ink);padding:18px 20px;}
+.dossier .k{font-family:'Space Mono',monospace;font-size:8px;letter-spacing:.25em;color:var(--ash);margin-bottom:7px;text-transform:uppercase;}
+.dossier .v{font-family:'Oswald',sans-serif;font-size:16px;font-weight:600;color:var(--bone);text-transform:uppercase;}
+.dossier .v.red{color:var(--ember);}
+
+.facts{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;margin:2.2rem 0;background:rgba(100,107,116,.18);border:1px solid rgba(214,50,47,.25);}
+@media(max-width:560px){.facts{grid-template-columns:1fr;}}
+.facts div{background:var(--ink);padding:20px;}
+.facts .k{font-family:'Space Mono',monospace;font-size:8px;letter-spacing:.25em;color:var(--ash);margin-bottom:6px;text-transform:uppercase;}
+.facts .v{font-family:'Oswald',sans-serif;font-size:18px;font-weight:700;color:var(--bone);}
+
+.cta{display:inline-flex;align-items:center;gap:14px;margin-top:1.8rem;position:relative;font-family:'Space Mono',monospace;font-size:12px;letter-spacing:.3em;text-transform:uppercase;color:var(--bone);text-decoration:none;padding:18px 40px;border:1px solid rgba(214,50,47,.5);overflow:hidden;cursor:none;}
+.cta::after{content:'';position:absolute;inset:0;background:var(--blood);transform:scaleX(0);transform-origin:left;transition:transform .5s cubic-bezier(.7,0,.3,1);z-index:-1;}
+.cta span{position:relative;z-index:2;transition:.35s;}
+.cta:hover::after{transform:scaleX(1);}
+.cta:hover{border-color:var(--ember);box-shadow:0 0 36px rgba(214,50,47,.45);}
+.cta:hover span{color:#fff;letter-spacing:.4em;}
+
+.warn .panel{border-color:rgba(214,50,47,.55);box-shadow:0 50px 130px rgba(110,10,15,.4),inset 0 0 70px rgba(110,10,15,.25);}
+.warn .h.lg{color:var(--ember);}
+
+footer{position:relative;z-index:10;text-align:center;padding:16vh 0 14vh;}
+.flogo{font-family:'Oswald',sans-serif;font-weight:700;font-size:clamp(1.6rem,6vw,3.2rem);letter-spacing:.08em;color:transparent;-webkit-text-stroke:1px var(--ash);text-transform:uppercase;}
+.ftag{font-style:italic;color:var(--ember);font-size:1.3rem;margin-top:.8rem;}
+.fmeta{font-family:'Space Mono',monospace;font-size:10px;letter-spacing:.25em;color:var(--ash);text-transform:uppercase;line-height:2.1;margin-top:1.8rem;}
+.fmeta a{color:var(--ash);text-decoration:none;cursor:none;}.fmeta a:hover{color:var(--ember);}
+
+.start{position:fixed;inset:0;z-index:90;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;transition:opacity 1.4s;}
+.start.gone{opacity:0;pointer-events:none;}
+.start .lab{font-family:'Space Mono',monospace;font-size:10px;letter-spacing:.5em;color:var(--ember);text-transform:uppercase;margin-bottom:18px;animation:flickr 3s infinite;}
+@keyframes flickr{0%,95%,100%{opacity:1}96%{opacity:.2}97%{opacity:.9}98%{opacity:.3}}
+.start .big{font-family:'Oswald',sans-serif;font-weight:700;font-size:clamp(2.4rem,9vw,6rem);text-transform:uppercase;color:var(--bone);line-height:1;}
+.start .ps{margin-top:42px;font-family:'Space Mono',monospace;font-size:12px;letter-spacing:.4em;color:var(--bone);text-transform:uppercase;border:1px solid rgba(214,50,47,.5);padding:18px 44px;cursor:none;animation:psPulse 2s infinite;transition:.3s;}
+.start .ps:hover{background:var(--blood);color:#fff;border-color:var(--ember);}
+@keyframes psPulse{0%,100%{box-shadow:0 0 0 rgba(214,50,47,0)}50%{box-shadow:0 0 34px rgba(214,50,47,.55)}}
+</style>
+</head>
+<body>
+<div id="shake"><canvas id="webgl"></canvas></div>
+<div class="world-tint"></div>
+<div class="redpulse" id="redpulse"></div>
+
+<div class="start" id="start">
+  <div class="lab">KOLLEKTIV IRATUS · SIHLTAL · BANDAUFNAHME</div>
+  <div class="big">PROJECT<br>ALTHEA</div>
+  <div class="ps" id="startBtn">▸ Eintreten</div>
+</div>
+
+<div class="hud">
+  <div class="tl">KOLLEKTIV <b>IRATUS</b><br>NODE 0x6F · <b>LIVE</b></div>
+  <div class="tr"><span class="rec">● REC</span> 23:59:99<br>SIGNAL <b>UNSTABLE</b></div>
+  <div class="depth">DESCENT <span class="pct" id="depthPct">00%</span><div class="track"><div class="fill" id="depthFill"></div></div></div>
+  <div class="chapters" id="chapNav">
+    <a href="#c0" data-c="0">00 · EINGANG</a>
+    <a href="#c1" data-c="1">01 · KOLLEKTIV</a>
+    <a href="#c2" data-c="2">02 · URSPRUNG</a>
+    <a href="#c3" data-c="3">03 · ALTHEA</a>
+    <a href="#c4" data-c="4">04 · WARNUNG</a>
+    <a href="#c5" data-c="5">05 · TORE</a>
+  </div>
+</div>
+
+<div class="scroller">
+  <section class="chapter hero" id="c0">
+    <div class="wrap">
+      <div class="tagline fadeword d1">Ein Horror-Kollektiv · Theater AVON</div>
+      <h1 class="h xl"><span class="fadeword d2 glitch" data-t="KOLLEKTIV">KOLLEKTIV</span><br><span class="fadeword d3 red">IRATUS</span></h1>
+      <p class="sub fadeword d4">Manche Türen sollte man besser geschlossen lassen… <em style="color:var(--bone);font-style:normal">doch genau diese öffnen wir für dich.</em></p>
+      <div class="scrollcue">↓ Steige hinab</div>
+    </div>
+  </section>
+
+  <section class="chapter" id="c1">
+    <div class="wrap"><div class="panel rv">
+      <div class="tagline rv d1">// 01 · Wer wir sind</div>
+      <h2 class="h lg rv d1">Das <span class="stroke">Kollektiv</span></h2>
+      <p class="body rv d2">Das <b>Kollektiv Iratus</b> ist eine unabhängige Kreativgruppe innerhalb des <b>Theater AVON</b> – verbunden durch eine gemeinsame Leidenschaft: Horror, Grusel und alles, was für Gänsehaut sorgt.</p>
+      <p class="body rv d3">Obwohl das Theater AVON unsere Arbeit vollständig finanziert, arbeiten wir künstlerisch eigenständig. Wir verbinden <b>Theater und Horror</b> zu Erlebnissen, die das Publikum mitten ins Geschehen ziehen.</p>
+    </div></div>
+  </section>
+
+  <section class="chapter" id="c2">
+    <div class="wrap"><div class="panel right rv">
+      <div class="tagline rv d1">// 02 · Unsere Wurzeln</div>
+      <h2 class="h lg rv d1">„Zornig.<br><span class="stroke">Wütend."</span></h2>
+      <p class="body rv d2">Der Name „Iratus" stammt aus dem Lateinischen und bedeutet <b>„zornig" oder „wütend"</b> – eine Stimmung, die in vielen unserer Geschichten als bedrohliche Kraft im Hintergrund lauert.</p>
+      <p class="body rv d3">Unsere Geschichte begann mit dem allerersten Projekt des Theaters AVON: <b>„Die Klinik Iratus"</b>. Dieses immersive Gruselstück legte den Grundstein – und gab uns unseren Namen.</p>
+    </div></div>
+  </section>
+
+  <section class="chapter" id="c3">
+    <div class="wrap"><div class="panel wide rv">
+      <div class="tagline rv d1">// 03 · Kommendes Projekt</div>
+      <h2 class="h xl red rv d1" style="font-size:clamp(2.4rem,8vw,5.5rem)">ALTHEA</h2>
+      <p class="sub rv d1">Der Albtraum, aus dem du nicht erwachen willst.</p>
+      <p class="body rv d2">Nach dem verhängnisvollen „Tag der offenen Tür" in der <b>Klinik Iratus</b> brachen sämtliche Insassen aus. Eine private Söldnertruppe stürmte die Klinik – viele der Patienten sollen übernatürliche Kräfte besitzen. Die überraschende Anführerin: <b>Schwester Althea</b>. Die Insassen wurden an einen geheimen Ort gebracht, um dort zu <b>Kriegswaffen</b> ausgebildet zu werden.</p>
+      <p class="body rv d2">Am 09. Mai 2026 öffnen sich zum ersten Mal die Tore dieser geheimen Einrichtung. Wagst du es, in einer Gruppe von maximal <b>6 Personen</b> diesen Ort zu betreten?</p>
+      <div class="dossier rv d3">
+        <div><div class="k">Subjekt</div><div class="v red">Schwester Althea</div></div>
+        <div><div class="k">Status</div><div class="v red">Erwacht</div></div>
+        <div><div class="k">Format</div><div class="v">Immersives Haunted House</div></div>
+        <div><div class="k">Gruppe</div><div class="v">Max. 6 Personen</div></div>
+      </div>
+    </div></div>
+  </section>
+
+  <section class="chapter warn" id="c4">
+    <div class="wrap"><div class="panel rv">
+      <div class="tagline rv d1">// 04 · Warnung</div>
+      <h2 class="h lg rv d1">Kein Weg zurück</h2>
+      <p class="body rv d2">Von dem Moment an, in dem sich die Tore hinter dir schliessen, bist du Teil einer Welt, in der jede Sekunde zählt. <b>Um jede Ecke lauert das pure Böse.</b> Hier gibt es kein „Pause drücken", kein „zurück ins Helle" – nur den einen Weg nach vorn.</p>
+      <p class="body rv d3">Flackerndes Licht, kalter Atem im Nacken, Schritte, die dir folgen. Nur die Mutigsten schaffen es bis zum Ende. Alle anderen? Nun… sagen wir, sie bleiben für immer.</p>
+    </div></div>
+  </section>
+
+  <section class="chapter" id="c5">
+    <div class="wrap"><div class="panel wide rv" style="text-align:center">
+      <div class="tagline rv d1" style="justify-content:center">// 05 · Die Tore öffnen sich</div>
+      <h2 class="h lg rv d1">Dein Albtraum<br><span class="red">erwartet dich</span></h2>
+      <div class="facts rv d2">
+        <div><div class="k">Datum</div><div class="v">09.05.2026</div></div>
+        <div><div class="k">Beginn</div><div class="v">19:00 · Bar 18:00</div></div>
+        <div><div class="k">Ticket</div><div class="v">20 CHF</div></div>
+      </div>
+      <p class="body rv d2" style="margin-top:0">turbine theater, Langnau am Albis · Zutritt ab 16 Jahren</p>
+      <a class="cta rv d3" href="https://kollektiv-iratus.ch/project-althea/#tickets" target="_blank"><span>Tickets sichern &#9656;</span></a>
+    </div></div>
+  </section>
+
+  <footer>
+    <div class="flogo rv">Kollektiv Iratus</div>
+    <div class="ftag rv">Wo dein Albtraum wahr wird</div>
+    <div class="fmeta rv">THEATER AVON · SIHLTAL, SCHWEIZ<br><a href="https://kollektiv-iratus.ch/" target="_blank">kollektiv-iratus.ch</a> · ALLE RECHTE VORBEHALTEN</div>
+  </footer>
+</div>
+
+<div class="letterbox top"></div>
+<div class="letterbox bot"></div>
+<div class="vhsroll"></div>
+<div class="scan"></div>
+<div class="grain"></div>
+<div class="scareflash" id="scareflash"></div>
+<div class="scare" id="scare"></div>
+<div class="cur" id="cur"></div>
+<div class="curdot" id="curdot"></div>
+
+<script type="importmap">
+{ "imports": { "three": "https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.module.min.js" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+const canvas=document.getElementById('webgl');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setClearColor(0x04050a,1);
+const scene=new THREE.Scene();
+scene.fog=new THREE.Fog(0x04050a,3,30);
+const camera=new THREE.PerspectiveCamera(74,innerWidth/innerHeight,0.1,200);
+camera.position.set(0,1.4,4);
+scene.add(camera);
+
+const corridor=new THREE.Group();scene.add(corridor);
+const SEG=52,SPACING=4.2,HALL_W=5.2,HALL_H=5.4;
+const wallMat=new THREE.MeshStandardMaterial({color:0x0b0d12,roughness:1,metalness:0.04,flatShading:true});
+const pillarMat=new THREE.MeshStandardMaterial({color:0x121319,roughness:.95,metalness:.08,flatShading:true});
+const bloodMat=new THREE.MeshStandardMaterial({color:0x2a0406,roughness:1,emissive:0x1a0203,emissiveIntensity:.3});
+
+const ringLights=[];
+for(let i=0;i<SEG;i++){
+  const z=-i*SPACING;
+  const floor=new THREE.Mesh(new THREE.BoxGeometry(HALL_W,0.3,SPACING*0.92),wallMat);floor.position.set(0,-HALL_H/2,z);corridor.add(floor);
+  const ceil=new THREE.Mesh(new THREE.BoxGeometry(HALL_W,0.3,SPACING*0.92),wallMat);ceil.position.set(0,HALL_H/2,z);corridor.add(ceil);
+  const wl=new THREE.Mesh(new THREE.BoxGeometry(0.3,HALL_H,SPACING*0.92),wallMat);wl.position.set(-HALL_W/2,0,z);corridor.add(wl);
+  const wr=wl.clone();wr.position.x=HALL_W/2;corridor.add(wr);
+  const ph=HALL_H*(0.45+Math.random()*0.45);
+  const pl=new THREE.Mesh(new THREE.BoxGeometry(0.5,ph,0.5),pillarMat);pl.position.set(-HALL_W/2+0.6,(-HALL_H/2)+ph/2,z);pl.rotation.y=Math.random()*0.4;corridor.add(pl);
+  const pr=new THREE.Mesh(new THREE.BoxGeometry(0.5,ph*0.8,0.5),pillarMat);pr.position.set(HALL_W/2-0.6,(-HALL_H/2)+ph*0.8/2,z);pr.rotation.y=Math.random()*0.4;corridor.add(pr);
+  // blood smears on random walls deeper in
+  if(i>10 && Math.random()<0.4){
+    const smear=new THREE.Mesh(new THREE.PlaneGeometry(1.4+Math.random(),2+Math.random()*1.5),bloodMat);
+    const side=Math.random()<.5?-1:1;
+    smear.position.set(side*(HALL_W/2-0.32),(-1+Math.random()*2),z);smear.rotation.y=side*Math.PI/2;smear.rotation.z=Math.random()*0.5;corridor.add(smear);
+  }
+  if(i%2===0){
+    const strip=new THREE.Mesh(new THREE.BoxGeometry(0.7,0.06,0.7),new THREE.MeshBasicMaterial({color:0xd6322f,transparent:true,opacity:.8}));
+    strip.position.set(0,HALL_H/2-0.25,z);corridor.add(strip);
+    const pl2=new THREE.PointLight(0xd6322f,0,9);pl2.position.set(0,HALL_H/2-0.6,z);corridor.add(pl2);
+    ringLights.push({light:pl2,mesh:strip,z,dead:Math.random()<0.18});
+  }
+}
+
+const DUST=1800,dpos=new Float32Array(DUST*3);
+for(let i=0;i<DUST;i++){dpos[i*3]=(Math.random()-.5)*HALL_W*0.9;dpos[i*3+1]=(Math.random()-.5)*HALL_H*0.9;dpos[i*3+2]=-Math.random()*SEG*SPACING;}
+const dgeo=new THREE.BufferGeometry();dgeo.setAttribute('position',new THREE.BufferAttribute(dpos,3));
+const dust=new THREE.Points(dgeo,new THREE.PointsMaterial({size:0.045,color:0x8a8270,transparent:true,opacity:.55,depthWrite:false}));
+scene.add(dust);
+
+// ENTITY — tall gaunt figure that follows you down the hall
+const entity=new THREE.Group();
+const body=new THREE.Mesh(new THREE.CylinderGeometry(0.28,0.5,3.2,7),new THREE.MeshStandardMaterial({color:0x000000,emissive:0x3a0306,emissiveIntensity:.7,roughness:1}));
+body.position.y=0.4;entity.add(body);
+const head=new THREE.Mesh(new THREE.SphereGeometry(0.38,10,10),new THREE.MeshStandardMaterial({color:0x050505,emissive:0x500608,emissiveIntensity:.5,roughness:1}));
+head.position.y=2.1;entity.add(head);
+const eyeMat=new THREE.MeshBasicMaterial({color:0xff2a20});
+const eL=new THREE.Mesh(new THREE.SphereGeometry(0.05,6,6),eyeMat);eL.position.set(-0.12,2.15,0.32);entity.add(eL);
+const eR=eL.clone();eR.position.x=0.12;entity.add(eR);
+entity.position.set(0,-HALL_H/2+1.2,-SEG*SPACING*0.7);scene.add(entity);
+
+scene.add(new THREE.AmbientLight(0x10050a,1.0));
+const headlamp=new THREE.PointLight(0xffe0c8,2.4,15,2);headlamp.position.set(0,0,1);camera.add(headlamp);
+const deepGlow=new THREE.PointLight(0xd6322f,3,42);deepGlow.position.set(0,0,-SEG*SPACING*0.7);scene.add(deepGlow);
+const entityLight=new THREE.PointLight(0xff1a14,0,8);scene.add(entityLight);
+
+/* interaction */
+const mouse={x:0,y:0,tx:0,ty:0};
+const cur=document.getElementById('cur'),curdot=document.getElementById('curdot');
+addEventListener('mousemove',e=>{mouse.tx=e.clientX/innerWidth-0.5;mouse.ty=e.clientY/innerHeight-0.5;cur.style.left=curdot.style.left=e.clientX+'px';cur.style.top=curdot.style.top=e.clientY+'px';});
+document.querySelectorAll('a,.cta,.ps').forEach(el=>{el.addEventListener('mouseenter',()=>cur.classList.add('hot'));el.addEventListener('mouseleave',()=>cur.classList.remove('hot'));});
+
+/* SMOOTH MOMENTUM SCROLL */
+let scrollN=0, smoothN=0, vel=0, lastY=0;
+const depthFill=document.getElementById('depthFill'),depthPct=document.getElementById('depthPct');
+function onScroll(){
+  const max=document.body.scrollHeight-innerHeight;
+  scrollN=max>0?Math.min(1,scrollY/max):0;
+  vel=Math.min(1,Math.abs(scrollY-lastY)/60); lastY=scrollY;
+  depthFill.style.width=(scrollN*100)+'%';
+  depthPct.textContent=String(Math.floor(scrollN*100)).padStart(2,'0')+'%';
+  const secs=document.querySelectorAll('.chapter');let act=0;
+  secs.forEach((s,i)=>{if(s.getBoundingClientRect().top<innerHeight*0.5)act=i;});
+  document.querySelectorAll('#chapNav a').forEach(a=>a.classList.toggle('active',+a.dataset.c===act));
+}
+addEventListener('scroll',onScroll,{passive:true});
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)e.target.classList.add('in');}),{threshold:0.22});
+document.querySelectorAll('.rv').forEach(el=>io.observe(el));
+
+/* SCARE SYSTEM */
+const shake=document.getElementById('shake'), redpulse=document.getElementById('redpulse');
+const scareEl=document.getElementById('scare'), flashEl=document.getElementById('scareflash');
+let shakeAmt=0;
+function bigScare(){
+  // build a creepy face on a canvas (no external assets)
+  scareEl.innerHTML='';
+  const c=document.createElement('canvas');c.width=innerWidth;c.height=innerHeight;
+  const x=c.getContext('2d');x.fillStyle='#000';x.fillRect(0,0,c.width,c.height);
+  const cx=c.width/2,cy=c.height/2,s=Math.min(c.width,c.height);
+  // face glow
+  const g=x.createRadialGradient(cx,cy,0,cx,cy,s*0.6);g.addColorStop(0,'#1a0204');g.addColorStop(1,'#000');x.fillStyle=g;x.fillRect(0,0,c.width,c.height);
+  // pale face
+  x.fillStyle='#3a3530';x.beginPath();x.ellipse(cx,cy,s*0.22,s*0.3,0,0,7);x.fill();
+  // hollow eyes
+  x.fillStyle='#000';x.beginPath();x.ellipse(cx-s*0.09,cy-s*0.05,s*0.05,s*0.07,0,0,7);x.fill();
+  x.beginPath();x.ellipse(cx+s*0.09,cy-s*0.05,s*0.05,s*0.07,0,0,7);x.fill();
+  // red pinpoint eyes
+  x.fillStyle='#ff1a14';x.beginPath();x.arc(cx-s*0.09,cy-s*0.05,s*0.012,0,7);x.fill();x.beginPath();x.arc(cx+s*0.09,cy-s*0.05,s*0.012,0,7);x.fill();
+  // screaming mouth
+  x.fillStyle='#000';x.beginPath();x.ellipse(cx,cy+s*0.14,s*0.06,s*0.12,0,0,7);x.fill();
+  // teeth
+  x.strokeStyle='#2a2520';x.lineWidth=2;for(let i=-2;i<=2;i++){x.beginPath();x.moveTo(cx+i*s*0.022,cy+s*0.05);x.lineTo(cx+i*s*0.022,cy+s*0.24);x.stroke();}
+  scareEl.appendChild(c);
+  // flash sequence
+  scareEl.style.transition='none';scareEl.style.opacity='1';
+  flashEl.style.transition='none';flashEl.style.opacity='1';
+  shakeAmt=1; redpulse.style.opacity='.9';
+  let f=0;const seq=setInterval(()=>{f++;
+    scareEl.style.opacity=(f%2?0.15:1).toString();
+    flashEl.style.opacity=(f%2?0:0.6).toString();
+    if(f>6){clearInterval(seq);
+      scareEl.style.transition='opacity .4s';scareEl.style.opacity='0';
+      flashEl.style.transition='opacity .4s';flashEl.style.opacity='0';
+    }
+  },70);
+  setTimeout(()=>redpulse.style.opacity='0',700);
+}
+// trigger scare once when entering the WARNING chapter
+let scared=false;
+const warnIO=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting && !scared){scared=true;bigScare();}}),{threshold:0.6});
+warnIO.observe(document.getElementById('c4'));
+
+/* PRESS START */
+const start=document.getElementById('start');
+document.body.style.overflowY='hidden';
+document.getElementById('startBtn').addEventListener('click',()=>{start.classList.add('gone');document.body.style.overflowY='auto';shakeAmt=0.6;});
+setTimeout(onScroll,60);
+
+/* RENDER */
+const clock=new THREE.Clock();
+const totalDepth=(SEG-7)*SPACING;
+let chroma=0;
+function tick(){
+  const t=clock.getElapsedTime();
+  smoothN+=(scrollN-smoothN)*0.07;            // momentum easing
+  vel*=0.9;
+  chroma+=(vel-chroma)*0.2;
+
+  const targetZ=4 - smoothN*totalDepth;
+  camera.position.z=targetZ;
+  mouse.x+=(mouse.tx-mouse.x)*0.05;mouse.y+=(mouse.ty-mouse.y)*0.05;
+  // walk bob scales with scroll velocity = feels like running when scrolling fast
+  const bob=0.06+vel*0.18;
+  camera.position.x=Math.sin(t*0.7)*0.12 + mouse.x*0.8;
+  camera.position.y=1.4+Math.sin(t*2.4)*bob - mouse.y*0.5;
+  camera.lookAt(mouse.x*1.6,1.4-mouse.y*1.3,targetZ-12);
+  // roll the camera slightly with velocity for unease
+  camera.rotation.z=Math.sin(t*1.3)*0.01 + (mouse.x*0.05);
+
+  // flickering corridor lights
+  ringLights.forEach(r=>{
+    const dist=Math.abs(r.z-targetZ);const near=Math.max(0,1-dist/20);
+    let flick=1; if(r.dead){flick=Math.random()<0.04?Math.random():0.02;} else if(Math.random()<0.07){flick=Math.random()*0.5;}
+    r.light.intensity=near*4.2*flick;r.mesh.material.opacity=0.25+near*0.75*flick;
+  });
+  deepGlow.intensity=2.6+Math.sin(t*1.6)*1.6;
+
+  // ENTITY stalks — sits ahead, drifts closer the deeper you go, lateral sway
+  const stalkZ=targetZ - (16 - smoothN*9) + Math.sin(t*0.3)*2;
+  entity.position.z=stalkZ;
+  entity.position.x=Math.sin(t*0.5)*1.6;
+  entity.rotation.y=Math.atan2(camera.position.x-entity.position.x, camera.position.z-entity.position.z);
+  const eDist=Math.abs(stalkZ-targetZ);
+  entityLight.position.copy(entity.position);entityLight.position.y=1.5;
+  entityLight.intensity=Math.max(0,1-eDist/14)*3;
+  // brief flicker-in (closer flashes) for dread
+  const close=(Math.sin(t*0.8)>0.985);
+  entity.visible = eDist<26;
+  body.material.emissiveIntensity = close?2:0.7;
+
+  // dust toward camera
+  const dp=dgeo.attributes.position.array;
+  for(let i=0;i<DUST;i++){dp[i*3+2]+=0.012;dp[i*3+1]+=Math.sin(t*0.5+i)*0.0014;if(dp[i*3+2]>targetZ+2){dp[i*3+2]=targetZ-SEG*SPACING+Math.random()*4;}}
+  dgeo.attributes.position.needsUpdate=true;
+
+  // SCREEN SHAKE (scare + velocity) applied to wrapper
+  shakeAmt*=0.88;
+  const sh=shakeAmt*16 + chroma*4;
+  shake.style.transform=`translate(${(Math.random()-.5)*sh}px,${(Math.random()-.5)*sh}px)`;
+  // chromatic-ish RGB fringe via filter when moving fast / scared
+  const ab=(chroma*3+shakeAmt*5);
+  shake.style.filter = ab>0.4 ? `drop-shadow(${ab}px 0 0 rgba(255,0,40,.5)) drop-shadow(${-ab}px 0 0 rgba(0,200,255,.4))` : 'none';
+
+  renderer.render(scene,camera);
+  requestAnimationFrame(tick);
+}
+tick();
+</script>
+</body>
+</html>
